@@ -1,2 +1,10 @@
 # FrostGrid Python dependencies will be defined
 # when the computational environment is established.
+pandas
+numpy
+matplotlib
+openpyxl
+pyomo
+highspy
+jupyter
+pytest
