@@ -45,6 +45,18 @@ PERSON_HOURS = 0.5                      # per day
 # Door frame, drain pipe and pressure relief valve heaters, always on
 ANCILLARY_KW = 0.20                     # per room, test 0 to 0.3
 
+# ============ DAILY SCHEDULE (assumed) ============
+WORK_START, WORK_END = 8, 17            # doors and people, every day
+DEFROST_HOURS = [2, 22]                 # 02:00 and 22:00
+
+# ============ HEAT THAT STAYS IN THE ROOM (assumed) ============
+ANCILLARY_TO_ROOM = 0.50
+DEFROST_TO_ROOM = 0.60
+
+# ============ THERMAL MODEL (assumed) ============
+AIR_HEAT_CAPACITY = 2.0e6               # air, panels and racking, J/K
+THERMOSTAT_ON_C, THERMOSTAT_OFF_C = -21, -23
+
 if __name__ == "__main__":
     total = sum(c["rooms"] for c in CATEGORIES.values())
     assert total == 100, f"Expected 100 rooms, got {total}"
