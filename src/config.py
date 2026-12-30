@@ -57,6 +57,8 @@ DEFROST_TO_ROOM = 0.60
 AIR_HEAT_CAPACITY = 2.0e6               # air, panels and racking, J/K
 THERMOSTAT_ON_C, THERMOSTAT_OFF_C = -21, -23
 
+POWER_FACTOR = 0.90                     # assumed, converts kW to kVA
+
 if __name__ == "__main__":
     total = sum(c["rooms"] for c in CATEGORIES.values())
     assert total == 100, f"Expected 100 rooms, got {total}"

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOADS = ROOT / "data" / "processed" / "heat_loads_2023.csv"
 OUTPUT = ROOT / "data" / "processed" / "baseline_rooms_2023.csv"
 
-def simulate(loads, name):
+def simulate(loads, name, start_air=config.ROOM_SETPOINT_C, delay=0):
     """Step through the year one minute at a time for one room category."""
     hours = pd.to_datetime(loads["timestamp"]).dt.hour.to_numpy()
     outside = loads["outside_c"].to_numpy()
@@ -27,15 +27,16 @@ def simulate(loads, name):
     chicken_store = config.CHICKEN_KG * config.CHICKEN_CP       # J per degree
     exchange = chicken_store / (config.CHICKEN_RESPONSE_HOURS * 3600)
 
-    air = chicken = config.ROOM_SETPOINT_C
+    air, chicken = start_air, config.ROOM_SETPOINT_C
     on = False
     rows = []
     # The first 72 hours are run twice: a warm-up that is not recorded
     for i, record in [(i, False) for i in range(72)] + [(i, True) for i in range(len(loads))]:
         energy, running, air_max = 0.0, 0, air
         for minute in range(60):
-            defrosting = (hours[i] in config.DEFROST_HOURS
-                          and minute < config.DEFROST_MINUTES)
+            now = hours[i]*60 + minute
+            defrosting = any(0 <= now - (h*60 + delay) < config.DEFROST_MINUTES
+                             for h in config.DEFROST_HOURS)
             if air >= config.THERMOSTAT_ON_C:
                 on = True
             elif air <= config.THERMOSTAT_OFF_C:
