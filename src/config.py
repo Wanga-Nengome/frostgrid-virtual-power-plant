@@ -59,6 +59,12 @@ THERMOSTAT_ON_C, THERMOSTAT_OFF_C = -21, -23
 
 POWER_FACTOR = 0.90                     # assumed, converts kW to kVA
 
+# ============ ROOFTOP SOLAR ============
+# JA Solar JAM72D42-650, 2.465 x 1.134 m, flat-ish rows facing north
+PANEL_KW = 0.650
+PANELS_PER_ROOF = 6
+SOLAR_KWP = PANEL_KW * PANELS_PER_ROOF * 100     # 390 kWp
+
 if __name__ == "__main__":
     total = sum(c["rooms"] for c in CATEGORIES.values())
     assert total == 100, f"Expected 100 rooms, got {total}"

@@ -8,12 +8,12 @@ WEATHER = ROOT / "data" / "processed" / "weather_2023.csv"
 OUTPUT = ROOT / "data" / "processed" / "solar_1kwp_2023.csv"
 
 LAT, LON = -34.0, 18.5
-TILT = 30          # degrees from flat, facing north
+TILT = 10          # degrees from flat, facing north
 LOSSES = 0.14      # system losses
 
 def sun_position(times_utc):
     """Return the cosines of the sun's angle to flat ground and to the panel."""
-    day = times_utc.dayofyear.values
+    day = times_utc.day_of_year.values
     hour = times_utc.hour.values + times_utc.minute.values / 60
     b = 2 * np.pi * (day - 1) / 365
     # Tilt of the earth towards the sun (radians) and clock correction (minutes)
@@ -46,7 +46,7 @@ def main():
     sun_up = cos_flat > 0.065     # ignore the sun very close to the horizon
 
     # 3. Split sunshine into direct and scattered parts
-    top = 1367 * (1 + 0.033*np.cos(2*np.pi*middle.dayofyear.values/365))
+    top = 1367 * (1 + 0.033*np.cos(2*np.pi*middle.day_of_year.values/365))
     kt = np.clip(ghi / (top * np.maximum(cos_flat, 0.065)), 0, 1)
     diffuse = np.where(sun_up, ghi * diffuse_share(kt), ghi)
     direct_normal = np.where(sun_up, (ghi - diffuse) / np.maximum(cos_flat, 0.065), 0)
@@ -59,7 +59,7 @@ def main():
 
     # 5. Convert to electricity (hot panels produce less)
     cell_temp = w["temp_c"].values + 0.03 * on_panel
-    power = on_panel / 1000 * (1 - 0.004 * (cell_temp - 25)) * (1 - LOSSES)
+    power = on_panel / 1000 * (1 - 0.0029 * (cell_temp - 25)) * (1 - LOSSES)
 
     out = pd.DataFrame({"timestamp": w["timestamp"],
                         "panel_w_m2": on_panel,
