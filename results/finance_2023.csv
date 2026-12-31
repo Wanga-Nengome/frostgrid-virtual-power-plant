@@ -1,0 +1,21 @@
+baseline,price_rise,option,capital_r,net_20yr_r,npv_10pct_r,payback_years,discounted_payback_years
+Large User,0.00,Solar only,5898750.00,12306142.41,2100556.01,6.0,9.8
+Large User,0.00,Smart cooling only,2200000.00,3041140.00,31038.97,8.4,19.2
+Large User,0.00,Smart + solar,8098750.00,18781839.30,3615600.78,5.7,8.9
+Large User,0.00,Smart + solar + 250 kWh,9748750.00,18586183.24,2706582.00,6.2,11.2
+Large User,0.00,Smart + solar + 500 kWh,11398750.00,16152116.72,830389.21,7.1,16.7
+Large User,0.04,Solar only,5898750.00,22853931.95,5071404.49,5.4,7.9
+Large User,0.04,Smart cooling only,2200000.00,6190238.65,908588.92,7.2,11.9
+Large User,0.04,Smart + solar,8098750.00,34124855.43,7927641.07,5.2,7.4
+Large User,0.04,Smart + solar + 250 kWh,9748750.00,35896345.47,7572680.84,5.6,8.1
+Large User,0.04,Smart + solar + 500 kWh,11398750.00,34356590.87,5948376.39,6.3,10.7
+cheapest tariff,0.00,Solar only,5898750.00,17741265.54,4448967.91,4.7,6.6
+cheapest tariff,0.00,Smart cooling only,2200000.00,1226980.00,-741209.37,12.8,never
+cheapest tariff,0.00,Smart + solar,8098750.00,17435603.05,3045533.28,6.0,9.7
+cheapest tariff,0.00,Smart + solar + 250 kWh,9748750.00,16772004.16,1934325.42,6.6,12.5
+cheapest tariff,0.00,Smart + solar + 500 kWh,11398750.00,14337937.64,58132.63,7.6,19.7
+cheapest tariff,0.04,Solar only,5898750.00,30894022.27,8153521.10,4.3,5.8
+cheapest tariff,0.04,Smart cooling only,2200000.00,3489128.70,-110823.12,10.1,never
+cheapest tariff,0.04,Smart + solar,8098750.00,32115937.56,7173576.38,5.4,7.8
+cheapest tariff,0.04,Smart + solar + 250 kWh,9748750.00,33195207.30,6553257.98,5.9,8.8
+cheapest tariff,0.04,Smart + solar + 500 kWh,11398750.00,31655452.70,4928953.53,6.6,11.5

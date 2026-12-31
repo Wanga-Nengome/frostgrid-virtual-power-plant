@@ -1,0 +1,7 @@
+case,large_user_r,small_user_r,peak_kw_30min,grid_mwh,best_tariff,saving_vs_large_r,saving_vs_best_r
+1. Normal,3700537,3609828,193,1210,Small,0,0
+2. Normal + solar,2546982,2171383,193,721,Small,1153554,1438445
+3. Smart cooling,3378479,3601016,162,1207,Large,322057,231349
+4. Smart cooling + solar,2044897,2020370,141,670,Small,1655639,1589458
+5. Case 4 + 250 kWh,1829761,1890530,150,630,Large,1870775,1780066
+5. Case 4 + 500 kWh,1731956,1810248,140,604,Large,1968581,1877872
