@@ -52,6 +52,7 @@ def simulate_site(loads, targets, limit_kw, seed=1):
     chicken = np.full(count, float(config.ROOM_SETPOINT_C))
     on = np.zeros(count, dtype=bool)
     site, warmest = np.zeros(len(loads)), -99.0
+    half_hour = np.zeros((len(loads), 2))       # average kW in each half hour
     running = np.zeros(count, dtype=bool)       # is each compressor on now?
     timer = np.full(count, 60)                  # minutes since it last switched
     starts = np.zeros((count, len(loads)), dtype=int)   # starts per hour
@@ -96,9 +97,12 @@ def simulate_site(loads, targets, limit_kw, seed=1):
             air = air + (heat + from_chicken - cooling*capacity[i]) * 60 / config.AIR_HEAT_CAPACITY
             chicken = chicken - from_chicken * 60 / store
             used += (fixed_kw + cooling.sum()*power[i]) / 60
+            if record:
+                half_hour[i, minute // 30] += (fixed_kw + cooling.sum()*power[i]) / 30
         if record:
             site[i] = used
             warmest = max(warmest, chicken.max())
+    simulate_site.half_hour = half_hour.ravel()
     return site, warmest, starts.max()
 
 def site_bill(kw, tariffs):
