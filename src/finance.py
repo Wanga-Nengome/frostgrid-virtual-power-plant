@@ -14,7 +14,7 @@ TWO BASELINES
 
 ASSUMPTIONS TO CHECK
   - All rand values exclude VAT. Run bills.py first.
-  - Smart control costs (R2.0m) are estimates, not supplier quotes.
+  - Smart control costs (R1.6M with contingency) are estimates, not supplier quotes.
   - Upkeep is 3% of capital a year for solar, control and battery.
   - Battery: 10% capacity added in years 5 and 15, replaced in year 10.
   - Solar and battery inverters are replaced in year 15.
@@ -51,8 +51,8 @@ SOLAR_INVERTER_R_PER_W = 1.50   # replacement in year 15 (estimate)
 SOLAR_AGEING = 0.005            # output lost each year (assumed)
 
 # Smart control (estimates, not quotes)
-ROOM_HARDWARE = 15000           # sensors, relays, communication, installation
-CENTRAL_SYSTEM = 500000         # controller, software, logging, integration
+ROOM_HARDWARE = 10000           # sensors, relays, communication, installation
+CENTRAL_SYSTEM = 454545         # controller, software, logging, integration
 
 # Battery
 BATTERY_R_PER_KWH = 5000        # GreenCape 2026 installed cost
