@@ -63,15 +63,76 @@ def bar(data, value, title, order=ORDER, fmt=",.2f"):
         y=alt.Y("Option:N", sort=order, title=None, axis=alt.Axis(labelLimit=260)),
         x=alt.X(f"{value}:Q", title=title))
     bars = base.mark_bar().encode(
-        color=alt.condition(alt.datum[value] >= 0, alt.value("#0B6E99"), alt.value("#C0392B")),
+        color=alt.condition(alt.datum[value] >= 0, alt.value("#22D3EE"), alt.value("#F87171")),
         tooltip=["Option", alt.Tooltip(f"{value}:Q", format=fmt)])
-    labels = base.mark_text(align="left", dx=4).encode(text=alt.Text(f"{value}:Q", format=fmt))
+    labels = base.mark_text(align="left", dx=4, color="#E8EDF2").encode(text=alt.Text(f"{value}:Q", format=fmt))
     st.altair_chart((bars + labels).properties(height=45 * len(data)), width="stretch")
 
 
-st.set_page_config(page_title="FrostGrid", page_icon="❄️", layout="wide")
+CYAN, GREEN, AMBER, RED, GREY = "#22D3EE", "#34D399", "#FBBF24", "#F87171", "#94A3B8"
+
+STYLE = """
+<style>
+.hero {border:1px solid #1F2A37; border-radius:16px; padding:28px; margin-bottom:12px;
+       background:linear-gradient(135deg,#06202B 0%,#050505 70%);}
+.hero h1 {margin:0; padding:0; font-size:2.6rem; display:flex; align-items:center; gap:14px;}
+.hero h1 svg {width:44px; height:44px;}
+.tag {color:#22D3EE; font-size:1.15rem; margin:6px 0 10px;}
+.chip {display:inline-block; border:1px solid #334155; border-radius:999px; padding:3px 12px;
+       margin:8px 6px 0 0; font-size:.82rem; color:#CBD5E1;}
+.chip.warn {border-color:#FBBF24; color:#FBBF24;}
+.grid {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:14px;
+       margin:8px 0 18px;}
+.card {background:#0F141A; border:1px solid #1F2A37; border-top:3px solid var(--c,#22D3EE);
+       border-radius:12px; padding:18px;}
+.card .label {color:#94A3B8; font-size:.85rem;}
+.card .big {font-size:1.9rem; font-weight:700; color:var(--c,#E8EDF2); margin:2px 0;}
+.card .title {font-size:1.1rem; font-weight:700; margin-bottom:6px;}
+.card .note {color:#CBD5E1; font-size:.9rem;}
+.card table {width:100%; border-collapse:collapse; font-size:.92rem;}
+.card td {padding:5px 0; border:0; border-bottom:1px solid #1F2A37;}
+.card td + td {text-align:right; font-weight:600;}
+</style>
+"""
+
+
+def cards(items):
+    """A row of cards that wraps on small screens. items: (colour, html inside)."""
+    inner = "".join(f'<div class="card" style="--c:{c}">{body}</div>' for c, body in items)
+    st.markdown(f'<div class="grid">{inner}</div>', unsafe_allow_html=True)
+
+
+def kpi(label, big, note):
+    return (f'<div class="label">{label}</div><div class="big">{big}</div>'
+            f'<div class="note">{note}</div>')
+
+
+def facts(title, rows):
+    body = "".join(f"<tr><td>{a}</td><td>{b}</td></tr>" for a, b in rows)
+    return f'<div class="title">{title}</div><table>{body}</table>'
+
+
+def time_chart(frame, series, colours, y_title, shade=None, height=340):
+    """Lines over one day. series: {name in legend: column in frame}."""
+    long = pd.concat([pd.DataFrame({"Hour": frame["hour"].to_numpy(), "Line": name,
+                                    "Value": frame[col].to_numpy()})
+                      for name, col in series.items()])
+    lines = alt.Chart(long).mark_line(strokeWidth=2.5).encode(
+        x=alt.X("Hour:Q", title="Hour of the day", scale=alt.Scale(domain=[0, 24]),
+                axis=alt.Axis(values=list(range(0, 25, 2)))),
+        y=alt.Y("Value:Q", title=y_title),
+        color=alt.Color("Line:N", title=None, legend=alt.Legend(orient="bottom", labelLimit=300),
+                        scale=alt.Scale(domain=list(series), range=colours)),
+        tooltip=["Line", "Hour", alt.Tooltip("Value:Q", format=".1f")])
+    chart = lines if shade is None else shade + lines
+    st.altair_chart(chart.properties(height=height).interactive(bind_y=False), width="stretch")
+
+
+LOGO = ROOT / "app" / "logo.svg"
+st.set_page_config(page_title="FrostGrid", page_icon=str(LOGO), layout="wide")
 needed = [RESULTS / "bills_2023.csv", RESULTS / "sensitivity_money.csv",
-          RESULTS / "sensitivity_rooms.csv", DATA / "site_optimised_2023.csv"]
+          RESULTS / "sensitivity_rooms.csv", DATA / "site_optimised_2023.csv",
+          DATA / "site_profiles_2023.csv"]
 missing = [p.name for p in needed if not p.exists()]
 if missing:
     st.error("Run the model scripts first. Missing: " + ", ".join(missing))
@@ -79,53 +140,168 @@ if missing:
 
 bills = pd.read_csv(needed[0]).set_index("case")
 rooms = pd.read_csv(needed[2])
+profiles = pd.read_csv(needed[4])
 base_table, _ = evaluate(bills, "saving_vs_best_r", finance.RATE, 0.0)
 cheapest = bills[["large_user_r", "small_user_r"]].min(axis=1)
 
-st.title("❄️ FrostGrid")
-st.markdown("**What should a cold storage business with 100 frozen chicken rooms invest in?**")
-st.caption("A simulation for Cape Town using 2023 weather and 2026/27 electricity tariffs. "
-           "Rand values exclude VAT. The model has not been checked against a real cold room.")
+normal, only, both = (bills.loc["1. Normal"], bills.loc["2. Normal + solar"],
+                      bills.loc["4. Smart cooling + solar"])
+bill_normal = cheapest["1. Normal"]
+bill_only = cheapest["2. Normal + solar"]
+bill_both = cheapest["4. Smart cooling + solar"]
+saving = bill_normal - bill_both
+s, b = base_table.loc["Solar only"], base_table.loc["Smart + solar"]
+best_npv = base_table["NPV"].idxmax()
+
+st.markdown(STYLE + f"""
+<div class="hero">
+<h1>{LOGO.read_text()} FrostGrid</h1>
+<div class="tag">Intelligent energy optimisation for cold-chain infrastructure</div>
+<div>Frozen chicken must stay at {config.CHICKEN_MAX_C} °C or colder, day and night, and the
+electricity to do that is expensive. FrostGrid is a computer simulation of 100 cold rooms that
+tests whether solar power, smarter cooling and batteries can lower the bill
+without letting the chicken warm up.</div>
+<span class="chip">Cape Town</span><span class="chip">100 cold rooms</span>
+<span class="chip">2023 weather</span><span class="chip">2026/27 tariffs</span>
+<span class="chip">20-year assessment</span><span class="chip">Rand, excluding VAT</span>
+<span class="chip warn">Research simulation, not measured results</span>
+</div>""", unsafe_allow_html=True)
 
 tabs = st.tabs(["Overview", "Compare options", "Investment tool",
                 "A day in operation", "Risks", "About"])
 
 # ================= OVERVIEW =================
 with tabs[0]:
-    best_return = base_table["NPV"].idxmax()
-    both = bills.loc["4. Smart cooling + solar"]
-    normal = bills.loc["1. Normal"]
+    st.subheader("What was tested")
+    cards([
+        (AMBER, '<div class="title">Rooftop solar</div><div class="note">'
+                f"{config.SOLAR_KWP:.0f} kWp of panels on the cold room roofs make electricity "
+                "during the day. Spare power is not sold back.</div>"),
+        (CYAN, '<div class="title">Smart cooling</div><div class="note">Rooms are cooled ahead '
+               "of time when power is cheap or sunny. The compressors then take turns, so they "
+               "do not all draw power at once.</div>"),
+        (GREEN, '<div class="title">Battery (optional)</div><div class="note">Stores spare or '
+                "cheap electricity for later. Tested at 250 and 500 kWh.</div>"),
+    ])
 
-    left, right = st.columns(2)
-    with left.container(border=True):
-        st.markdown("#### 💰 Best return on money")
-        st.markdown(f"### {best_return}")
-        st.write(f"NPV {money(base_table.loc[best_return, 'NPV'])} · pays back in "
-                 f"{base_table.loc[best_return, 'Payback (years)']} years")
-    with right.container(border=True):
-        low = base_table.loc["Smart + solar"]
-        st.markdown("#### ⚡ Lower bill and peak, without a battery")
-        st.markdown("### Smart cooling + solar")
-        st.write(f"Saves {money(low['Saving in year 1'])} a year · NPV {money(low['NPV'])}")
+    st.subheader("The two main investments")
+    peak_only, peak_both = only["peak_kw_30min"], both["peak_kw_30min"]
+    def option_rows(t, bill, peak, grid):
+        return [("Paid upfront", money(t["Capital"])), ("Electricity bill a year", money(bill)),
+                ("Saved a year", money(bill_normal - bill)),
+                ("Payback", f"{t['Payback (years)']} years"),
+                ("NPV over 20 years at 10%", money(t["NPV"])),
+                ("Peak demand from grid", f"{peak:.0f} kW"),
+                ("Bought from grid a year", f"{grid:,.0f} MWh")]
+    cards([(AMBER, facts("Solar only", option_rows(s, bill_only, peak_only, only["grid_mwh"]))),
+           (CYAN, facts("Smart cooling + solar",
+                        option_rows(b, bill_both, peak_both, both["grid_mwh"])))])
+    st.markdown(
+        f"**Which is better?** On return for the money, **{best_npv.lower()}** has the highest "
+        f"NPV. Adding smart cooling costs {money(b['Capital'] - s['Capital'])} more upfront and "
+        f"saves a further {money(bill_only - bill_both)} a year, with a "
+        f"{peak_only - peak_both:.0f} kW lower peak. NPV is today's value of 20 years of savings "
+        "minus all costs, so above zero means it earns more than 10% a year.")
 
-    a, b, c, d = st.columns(4)
-    saving = cheapest["1. Normal"] - cheapest["4. Smart cooling + solar"]
-    a.metric("Yearly bill: normal", money(cheapest["1. Normal"]))
-    b.metric("Yearly bill: smart + solar", money(cheapest["4. Smart cooling + solar"]),
-             f"-{saving / cheapest['1. Normal']:.0%}", delta_color="inverse")
-    c.metric("Peak demand", f"{both['peak_kw_30min']:.0f} kW",
-             f"{both['peak_kw_30min'] - normal['peak_kw_30min']:.0f} kW", delta_color="inverse")
-    d.metric("Electricity from the grid", f"{both['grid_mwh']:,.0f} MWh",
-             f"{both['grid_mwh'] - normal['grid_mwh']:,.0f} MWh", delta_color="inverse")
+    def name_of(series, high=True):
+        return series.idxmax() if high else series.idxmin()
+    peaks = pd.Series({NAMES[i]: bills.loc[i, "peak_kw_30min"] for i in bills.index[1:]})
+    savings = base_table["Saving in year 1"]
+    st.dataframe(pd.DataFrame(
+        [("Highest NPV", best_npv, money(base_table.loc[best_npv, "NPV"])),
+         ("Highest yearly saving", name_of(savings), money(savings.max())),
+         ("Lowest upfront cost", name_of(base_table["Capital"], False),
+          money(base_table["Capital"].min())),
+         ("Lowest peak demand", name_of(peaks, False), f"{peaks.min():.0f} kW")],
+        columns=["If you want", "Choose", "Result"]).set_index("If you want"), width="stretch")
 
-    warmest = rooms.set_index("test").loc["Base case", "warmest_chicken"]
-    if warmest <= config.CHICKEN_MAX_C:
-        st.success(f"Food safety (base case): warmest chicken {warmest:.1f} °C, "
-                   f"limit {config.CHICKEN_MAX_C} °C.")
-    else:
-        st.error(f"Food safety: warmest chicken {warmest:.1f} °C is above the limit.")
-    st.info("Smart control cost is an assumption, not a supplier quote. "
-            "See the Risks tab for what could change these results.")
+    st.subheader("Smart cooling + solar compared with normal operation")
+    solar_made = profiles["solar_kw"].sum() * 0.5 / 1000
+    solar_used = (profiles["smart_kw"] - profiles["grid_kw"]).sum() * 0.5 / 1000
+    warm_smart = profiles["smart_hottest_c"].max()
+    warm_normal = profiles["normal_hottest_c"].max()
+    cards([
+        (CYAN, kpi("Electricity bill a year", money(bill_both),
+                   f"Normal operation: {money(bill_normal)}")),
+        (GREEN, kpi("Saved a year", money(saving), f"{saving / bill_normal:.0%} lower bill")),
+        (CYAN, kpi("Highest demand from grid", f"{peak_both:.0f} kW",
+                   f"{normal['peak_kw_30min'] - peak_both:.0f} kW lower than "
+                   f"{normal['peak_kw_30min']:.0f} kW")),
+        (CYAN, kpi("Bought from the grid a year", f"{both['grid_mwh']:,.0f} MWh",
+                   f"{normal['grid_mwh'] - both['grid_mwh']:,.0f} MWh less, mostly thanks to solar")),
+        (AMBER, kpi("Solar made a year", f"{solar_made:,.0f} MWh",
+                    f"{solar_used:,.0f} MWh used on site, {solar_made - solar_used:,.0f} MWh unused")),
+        (GREEN if warm_smart <= config.CHICKEN_MAX_C else RED,
+         kpi("Warmest chicken", f"{warm_smart:.1f} °C", f"Limit {config.CHICKEN_MAX_C} °C")),
+    ])
+
+    st.subheader("A day of electricity use")
+    day = st.date_input("Choose a day in 2023", pd.Timestamp("2023-07-12"),
+                        min_value=pd.Timestamp("2023-01-01"),
+                        max_value=pd.Timestamp("2023-12-31"), key="overview_day")
+    today = profiles[profiles["date"] == str(day)]
+    period = pd.read_csv(needed[3], usecols=["timestamp", "period"])
+    period = period[period["timestamp"].str.startswith(str(day))]["period"].to_numpy()
+    blocks = pd.DataFrame({"start": range(24), "end": range(1, 25), "period": period})
+    shade = alt.Chart(blocks[blocks.period == "peak"]).mark_rect(
+        opacity=0.18, color=RED).encode(x="start:Q", x2="end:Q")
+
+    st.markdown("**Cooling demand: normal against smart**")
+    time_chart(today, {"Normal cooling": "normal_kw", "Smart cooling": "smart_kw"},
+               [GREY, CYAN], "kW", shade)
+    st.caption("Red shading marks expensive peak hours (none on Sundays). Smart cooling works "
+               "harder when power is cheap or sunny and eases off in peak hours. Its total demand "
+               "can be higher than normal at midday, because solar is supplying it.")
+
+    st.markdown("**Where the smart system's electricity comes from**")
+    time_chart(today, {"Smart cooling demand": "smart_kw", "Solar generated": "solar_kw",
+                       "Bought from grid": "grid_kw"}, [CYAN, AMBER, RED], "kW")
+    st.caption("Whatever solar does not cover is bought from the grid. Solar above the demand "
+               "line is unused. No battery in this case.")
+
+    st.subheader("Food safety")
+    over = int((profiles["smart_hottest_c"] > config.CHICKEN_MAX_C).sum() // 2)
+    cards([
+        (GREEN if over == 0 else RED, kpi("Smart + solar: warmest chicken",
+                                          f"{warm_smart:.1f} °C",
+                                          f"{config.CHICKEN_MAX_C - warm_smart:.1f} °C below the limit")),
+        (GREY, kpi("Normal operation: warmest chicken", f"{warm_normal:.1f} °C",
+                   f"{config.CHICKEN_MAX_C - warm_normal:.1f} °C below the limit")),
+        (GREEN if over == 0 else RED, kpi("Hours above the limit (smart + solar)", f"{over}",
+                                          f"{1 - over / 8760:.1%} of the year within limit")),
+    ])
+    daily = profiles.groupby("date", as_index=False)[["smart_hottest_c", "normal_hottest_c"]].max()
+    long = pd.concat([pd.DataFrame({"Date": pd.to_datetime(daily["date"]), "Line": name,
+                                    "Value": daily[col] if col else float(config.CHICKEN_MAX_C)})
+                      for name, col in [("Normal operation", "normal_hottest_c"),
+                                        ("Smart + solar", "smart_hottest_c"), ("Limit", None)]])
+    st.altair_chart(alt.Chart(long).mark_line().encode(
+        x=alt.X("Date:T", title=None),
+        y=alt.Y("Value:Q", title="°C", scale=alt.Scale(zero=False)),
+        color=alt.Color("Line:N", title=None, legend=alt.Legend(orient="bottom"),
+                        scale=alt.Scale(domain=["Normal operation", "Smart + solar", "Limit"],
+                                        range=[GREY, CYAN, RED])),
+        tooltip=["Line", "Date:T", alt.Tooltip("Value:Q", format=".2f")]
+    ).properties(height=300), width="stretch")
+    st.caption("Warmest chicken in any of the 100 rooms each day, checked once an hour in the "
+               "simulation. This is a modelled result, not a measurement in a real cold room.")
+
+    st.subheader("Assumptions and data sources")
+    cards([
+        (GREY, facts("Data", [("Weather", "Copernicus ERA5, 2023"),
+                              ("Tariffs", "City of Cape Town, 2026/27"),
+                              ("Solar panel", "JA Solar, 650 W"),
+                              ("Cooling unit", "Copeland ZXL020BE")])),
+        (GREY, facts("Money", [("Period", f"{finance.YEARS} years"),
+                               ("Discount rate", f"{finance.RATE:.0%}"),
+                               ("Yearly upkeep", f"{finance.UPKEEP:.0%} of capital"),
+                               ("Electricity price rises", "none in base case")])),
+        (AMBER, '<div class="title">Keep in mind</div><div class="note">Not validated against a '
+                "real cold room. The smart control cost is an estimate, not a quote. Bills use "
+                "the cheaper of two tariffs. The cheaper one for smart + solar has no demand "
+                "charge, so its lower peak does not reduce that bill. See the Risks and About "
+                "tabs.</div>"),
+    ])
 
 # ================= COMPARE =================
 with tabs[1]:
@@ -187,7 +363,7 @@ with tabs[2]:
         color=alt.Color("Option:N", sort=ORDER[1:],
                         legend=alt.Legend(orient="bottom", columns=3, labelLimit=260)),
         tooltip=["Option", "Year", alt.Tooltip("Total:Q", format=".2f")])
-    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(strokeDash=[6, 4]).encode(y="y:Q")
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(strokeDash=[6, 4], color="#E8EDF2").encode(y="y:Q")
     st.altair_chart((lines + zero).properties(height=380), width="stretch")
 
 # ================= A DAY =================
@@ -207,7 +383,7 @@ with tabs[3]:
     peak = pd.DataFrame({"start": hours, "end": [h + 1 for h in hours],
                          "period": smart_plan.loc[pick, "period"].to_numpy()})
     shade = alt.Chart(peak[peak.period == "peak"]).mark_rect(
-        opacity=0.15, color="#C0392B").encode(x="start:Q", x2="end:Q")
+        opacity=0.18, color=RED).encode(x="start:Q", x2="end:Q")
     hour_axis = alt.X("Hour:Q", title="Hour of the day", scale=alt.Scale(domain=[0, 24]))
 
     def day_chart(series, y_title, colours):
@@ -226,7 +402,7 @@ with tabs[3]:
     day_chart({"Normal demand": normal_plan.loc[pick, "site_kw"].to_numpy(),
                "Smart cooling demand": smart_plan.loc[pick, "site_kw"].to_numpy(),
                "Solar output": solar.loc[pick, "pv_kw_per_kwp"].to_numpy() * config.SOLAR_KWP},
-              "kW", ["#8C9BA5", "#0B6E99", "#E6A100"])
+              "kW", [GREY, CYAN, AMBER])
 
     st.subheader(f"Temperatures in a category {room} room")
     st.write("The air is cooled before peak hours and drifts up during them. "
@@ -234,7 +410,7 @@ with tabs[3]:
     day_chart({"Room air": smart_plan.loc[pick, f"air_{room}_c"].to_numpy(),
                "Chicken": smart_plan.loc[pick, f"chicken_{room}_c"].to_numpy(),
                "Chicken limit": [config.CHICKEN_MAX_C] * 24},
-              "°C", ["#0B6E99", "#1E8449", "#C0392B"])
+              "°C", [CYAN, GREEN, RED])
     st.caption("These two charts use the optimiser's simplified hourly model, "
                "without solar-aware planning.")
 

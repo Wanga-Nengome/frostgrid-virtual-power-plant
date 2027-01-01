@@ -59,12 +59,25 @@ def main():
     solar_limit = solar_plan.groupby("month").grid_kw.max().reindex(month_h).to_numpy() + pv_h
 
     print("Simulating the rooms...")
-    demand = {}
+    demand, hottest = {}, {}
     for name, target, cap in [("normal", normal, no_limit),
                               ("smart", targets(plan), smart_limit),
                               ("smart_solar", targets(solar_plan), solar_limit)]:
         simulate_site(loads, target, cap)
         demand[name] = simulate_site.half_hour
+        hottest[name] = np.repeat(simulate_site.hottest, 2)
+
+    # Save the detailed profiles so the dashboard can chart them
+    stamp = solar_plan["timestamp"].str[:10].to_numpy()
+    pd.DataFrame({"date": np.repeat(stamp, 2),
+                  "hour": np.tile(np.arange(48) / 2, len(stamp) // 24),
+                  "normal_kw": demand["normal"],
+                  "smart_kw": demand["smart_solar"],
+                  "solar_kw": pv,
+                  "grid_kw": np.maximum(demand["smart_solar"] - pv, 0),
+                  "normal_hottest_c": hottest["normal"],
+                  "smart_hottest_c": hottest["smart_solar"]}
+                 ).to_csv(DATA / "site_profiles_2023.csv", index=False, float_format="%.3f")
 
     # label: (grid demand under Large User, grid demand under Small User)
     net = lambda load: np.maximum(load - pv, 0)
